@@ -72,15 +72,12 @@
 
 - (void)drawImage:(NSImage *)theImage inRect:(NSRect)rect isFlipped:(BOOL)flipped
 {
-    BOOL wasFlipped = [theImage isFlipped];
-    
-    [theImage setFlipped:flipped];
     [theImage drawInRect:rect
                 fromRect:NSZeroRect
-               operation:NSCompositeSourceOver
-                fraction:1];
-    
-    [theImage setFlipped:wasFlipped];
+               operation:NSCompositingOperationSourceOver
+                fraction:1
+          respectFlipped:flipped
+                   hints:nil];
 }
 
 - (void)drawWithFrame:(NSRect)cellFrame inView:(NSView *)controlView
@@ -101,7 +98,7 @@
         name = [name stringByAppendingString:@"Pressed"];
     else if (buttonRollover)
         name = [name stringByAppendingString:@"Rollover"];
-    else if ([self backgroundStyle] == NSBackgroundStyleDark)
+    else if ([self backgroundStyle] == NSBackgroundStyleEmphasized)
         name = [name stringByAppendingString:@"Selected"];
     
     [self drawImage:[NSImage imageNamed:name]
@@ -112,7 +109,7 @@
                   inView:controlView];
 }
 
-- (NSUInteger)hitTestForEvent:(NSEvent *)event
+- (NSCellHitResult)hitTestForEvent:(NSEvent *)event
                        inRect:(NSRect)cellFrame
                        ofView:(NSView *)controlView
 {
@@ -142,7 +139,7 @@
     [self setButtonRollover:NO];
     
     NSRect buttonRect = [self buttonRectForBounds:cellFrame];
-    while ([theEvent type] != NSLeftMouseUp)
+    while ([theEvent type] != NSEventTypeLeftMouseUp)
     {
         NSPoint mouseLocation = [controlView convertPoint:[theEvent locationInWindow]
                                                  fromView:nil];
@@ -153,13 +150,13 @@
             buttonPressed = theButtonPressed;
             [controlView setNeedsDisplayInRect:cellFrame];
         }
-        if ([theEvent type] == NSMouseEntered || [theEvent type] == NSMouseExited)
+        if ([theEvent type] == NSEventTypeMouseEntered || [theEvent type] == NSEventTypeMouseExited)
             [NSApp sendEvent:theEvent];
         
-        theEvent = [[controlView window] nextEventMatchingMask:(NSLeftMouseUpMask |
-                                                                NSLeftMouseDraggedMask |
-                                                                NSMouseEnteredMask |
-                                                                NSMouseExitedMask)];
+        theEvent = [[controlView window] nextEventMatchingMask:(NSEventMaskLeftMouseUp |
+                                                                NSEventMaskLeftMouseDragged |
+                                                                NSEventMaskMouseEntered |
+                                                                NSEventMaskMouseExited)];
     }
     
     if (buttonPressed)

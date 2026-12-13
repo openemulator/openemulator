@@ -28,17 +28,17 @@
     if (self)
     {
         checkBoxCell = [[NSButtonCell alloc] initTextCell:@""];
-        [checkBoxCell setControlSize:NSSmallControlSize];
+        [checkBoxCell setControlSize:NSControlSizeSmall];
         [checkBoxCell setFont:[NSFont labelFontOfSize:[NSFont smallSystemFontSize]]];
-        [checkBoxCell setButtonType:NSSwitchButton];
+        [checkBoxCell setButtonType:NSButtonTypeSwitch];
         
         popUpButtonCell = [[NSPopUpButtonCell alloc] initTextCell:@""];
-        [popUpButtonCell setControlSize:NSSmallControlSize];
+        [popUpButtonCell setControlSize:NSControlSizeSmall];
         [popUpButtonCell setFont:[NSFont labelFontOfSize:[NSFont smallSystemFontSize]]];
         [popUpButtonCell setBordered:NO];
         
         sliderCell = [[NSSliderCell alloc] initTextCell:@""];
-        [sliderCell setControlSize:NSSmallControlSize];
+        [sliderCell setControlSize:NSControlSizeSmall];
         [sliderCell	setNumberOfTickMarks:3];
     }
     
@@ -78,8 +78,8 @@
     [fOutlineView setDataSource:self];
     [fOutlineView setDoubleAction:@selector(outlineDoubleAction:)];
     [fOutlineView registerForDraggedTypes:[NSArray arrayWithObjects:
-                                           NSFilenamesPboardType,
-                                           @"OEDeviceType",
+                                           NSPasteboardTypeFileURL,
+                                           @"org.openemulator.device",
                                            nil]];
     
     [fTableView setDelegate:self];
@@ -272,7 +272,7 @@
     if (action == @selector(paste:))
     {
         NSPasteboard *pasteboard = [NSPasteboard generalPasteboard];
-        return [[pasteboard types] containsObject:NSStringPboardType];
+        return [[pasteboard types] containsObject:NSPasteboardTypeString];
     }
     else if (action == @selector(showDevice:))
         return [item hasCanvases];
@@ -428,7 +428,6 @@
             @"Revert to Saved",
             @"AudioControls",
             @"Library",
-            NSToolbarSeparatorItemIdentifier,
             NSToolbarSpaceItemIdentifier,
             NSToolbarFlexibleSpaceItemIdentifier,
             nil];
@@ -536,10 +535,9 @@ objectValueForTableColumn:(NSTableColumn *)tableColumn
             proposedChildIndex:(NSInteger)index
 {
     NSPasteboard *pboard = [info draggingPasteboard];
-    if ([[pboard types] containsObject:NSFilenamesPboardType])
+    if ([[pboard types] containsObject:NSPasteboardTypeFileURL])
     {
-        NSString *path = [[pboard propertyListForType:NSFilenamesPboardType]
-                          objectAtIndex:0];
+        NSString *path = [[NSURL URLFromPasteboard:pboard] path];
         
         NSString *pathExtension = [[path pathExtension] lowercaseString];
         
@@ -555,11 +553,11 @@ objectValueForTableColumn:(NSTableColumn *)tableColumn
             }
         }
     }
-    else if ([[pboard types] containsObject:@"OEDeviceType"])
+    else if ([[pboard types] containsObject:@"org.openemulator.device"])
     {
         if (index == -1)
         {
-            NSDictionary *dict = [pboard propertyListForType:@"OEDeviceType"];
+            NSDictionary *dict = [pboard propertyListForType:@"org.openemulator.device"];
             
             NSString *type = [dict objectForKey:@"type"];
             if ([type compare:[item portType]] == NSOrderedSame)
@@ -576,10 +574,9 @@ objectValueForTableColumn:(NSTableColumn *)tableColumn
          childIndex:(NSInteger)index
 {
     NSPasteboard *pboard = [info draggingPasteboard];
-    if ([[pboard types] containsObject:NSFilenamesPboardType])
+    if ([[pboard types] containsObject:NSPasteboardTypeFileURL])
     {
-        NSString *path = [[pboard propertyListForType:NSFilenamesPboardType]
-                          objectAtIndex:0];
+        NSString *path = [[NSURL URLFromPasteboard:pboard] path];
         
         DocumentController *documentController;
         documentController = [NSDocumentController sharedDocumentController];
@@ -592,9 +589,9 @@ objectValueForTableColumn:(NSTableColumn *)tableColumn
             return YES;
         }
     }
-    else if ([[pboard types] containsObject:@"OEDeviceType"])
+    else if ([[pboard types] containsObject:@"org.openemulator.device"])
     {
-        NSDictionary *dict = [pboard propertyListForType:@"OEDeviceType"];
+        NSDictionary *dict = [pboard propertyListForType:@"org.openemulator.device"];
         
         NSString *path = [dict objectForKey:@"path"];
         NSString *label = [dict objectForKey:@"label"];
@@ -771,55 +768,36 @@ dataCellForTableColumn:(NSTableColumn *)tableColumn
     DocumentController *documentController;
     documentController = [NSDocumentController sharedDocumentController];
     
-    [panel setAllowedFileTypes:[documentController diskImagePathExtensions]];
-    NSArray *fileTypes = [documentController diskImagePathExtensions];
-    [panel beginSheetForDirectory:nil
-                             file:nil
-                            types:fileTypes
-                   modalForWindow:[self window]
-                    modalDelegate:self
-                   didEndSelector:@selector(openDiskImageDidEnd:
-                                            returnCode:contextInfo:)
-                      contextInfo:[self itemForSender:sender]];
-}
-
-- (void)openDiskImageDidEnd:(NSOpenPanel *)panel
-                 returnCode:(int)returnCode
-                contextInfo:(void *)contextInfo
-{
-    if (returnCode == NSOKButton)
-    {
-        [panel close];
-        
-        NSString *path = [[panel URL] path];
-        EmulationItem *item = contextInfo;
-        
-        [self mount:path inItem:item];
-    }
+    [panel setAllowedContentTypes:[documentController contentTypesForPathExtensions:
+                                   [documentController diskImagePathExtensions]]];
+    EmulationItem *item = [self itemForSender:sender];
+    [panel beginSheetModalForWindow:[self window]
+                  completionHandler:^(NSModalResponse returnCode) {
+        if (returnCode == NSModalResponseOK)
+        {
+            [panel close];
+            
+            [self mount:[[panel URL] path] inItem:item];
+        }
+    }];
 }
 
 - (BOOL)mount:(NSString *)path inItem:(EmulationItem *)item
 {
     if ([item isLocked])
     {
-        NSDictionary *dict = [[NSDictionary dictionaryWithObjectsAndKeys:
-                               item, @"item",
-                               path, @"path",
-                               nil] retain];
-        
-        NSBeginAlertSheet([NSString localizedStringWithFormat:
+        [self beginAlertWithMessage:[NSString localizedStringWithFormat:
                            @"Replace the document in \u201C%@\u201D with \u201C%@\u201D?",
-                           [item label], [path lastPathComponent]],
-                          NSLocalizedString(@"Cancel", @"Emulation Alert"),
-                          NSLocalizedString(@"Replace", @"Emulation Alert"),
-                          nil,
-                          [self window], self,
-                          @selector(remountPanelDidEnd:returnCode:contextInfo:),
-                          nil, dict,
-                          [NSString localizedStringWithFormat:
-                           @"The current document is locked by the emulation. "
-                           "It is safer to eject the document from the emulation."
-                           ]);
+                           [item label], [path lastPathComponent]]
+                  informativeText:@"The current document is locked by the emulation. "
+                  "It is safer to eject the document from the emulation."
+                          buttons:[NSArray arrayWithObjects:
+                                      NSLocalizedString(@"Cancel", @"Emulation Alert"),
+                                      NSLocalizedString(@"Replace", @"Emulation Alert"), nil]
+                completionHandler:^(NSModalResponse returnCode) {
+            if (returnCode == NSAlertSecondButtonReturn)
+                [self doMount:path inItem:item];
+        }];
         
         return NO;
     }
@@ -827,38 +805,39 @@ dataCellForTableColumn:(NSTableColumn *)tableColumn
     return [self doMount:path inItem:item];
 }
 
-- (void)remountPanelDidEnd:(NSWindow *)sheet
-                returnCode:(int)returnCode
-               contextInfo:(void *)contextInfo
+- (void)beginAlertWithMessage:(NSString *)message
+              informativeText:(NSString *)informativeText
+                      buttons:(NSArray *)buttons
+            completionHandler:(void (^)(NSModalResponse returnCode))handler
 {
-    NSDictionary *dict = contextInfo;
+    NSAlert *alert = [[[NSAlert alloc] init] autorelease];
+    [alert setMessageText:message];
+    [alert setInformativeText:informativeText];
     
-    if (returnCode == NSAlertAlternateReturn)
-    {
-        [sheet orderOut:self];
-        
-        EmulationItem *item = [dict objectForKey:@"item"];
-        NSString *path = [dict objectForKey:@"path"];
-        
-        [self doMount:path inItem:item];
-    }
+    // The first button is the default one
+    for (NSString *button in buttons)
+        [alert addButtonWithTitle:button];
     
-    [dict release];
+    [alert beginSheetModalForWindow:[self window]
+                  completionHandler:^(NSModalResponse returnCode) {
+        // Close this sheet before the handler may open another one
+        [[alert window] orderOut:nil];
+        
+        if (handler)
+            handler(returnCode);
+    }];
 }
 
 - (BOOL)doMount:(NSString *)path inItem:(EmulationItem *)item
 {
     if (![item mount:path])
     {
-        NSBeginAlertSheet([NSString localizedStringWithFormat:
-                           @"The document \u201C%@\u201D can't be mounted "
-                           "in \u201C%@\u201D.",
-                           [path lastPathComponent], [item label]],
-                          nil, nil, nil,
-                          [self window],
-                          self, nil, nil, nil,
-                          [NSString localizedStringWithFormat:
-                           @"Try mounting the document in some other device."]);
+        [self beginAlertWithMessage:[NSString localizedStringWithFormat:
+                           @"The document \u201C%@\u201D can't be mounted in \u201C%@\u201D.",
+                           [path lastPathComponent], [item label]]
+                  informativeText:@"Try mounting the document in some other device."
+                          buttons:nil
+                completionHandler:nil];
         
         return NO;
     }
@@ -872,19 +851,17 @@ dataCellForTableColumn:(NSTableColumn *)tableColumn
     
     if ([item isLocked])
     {
-        NSBeginAlertSheet([NSString localizedStringWithFormat:
-                           @"Unmount the document \u201C%@\u201D?",
-                           [item label]],
-                          NSLocalizedString(@"Cancel", @"Emulation Alert"),
-                          NSLocalizedString(@"Unmount", @"Emulation Alert"),
-                          nil,
-                          [self window], self,
-                          @selector(unmountPanelDidEnd:returnCode:contextInfo:),
-                          nil, item,
-                          [NSString localizedStringWithFormat:
-                           @"The document is locked by the emulation. "
-                           "It is safer to eject the document from the emulation."
-                           ]);
+        [self beginAlertWithMessage:[NSString localizedStringWithFormat:
+                           @"Unmount the document \u201C%@\u201D?", [item label]]
+                  informativeText:@"The document is locked by the emulation. "
+                  "It is safer to eject the document from the emulation."
+                          buttons:[NSArray arrayWithObjects:
+                                      NSLocalizedString(@"Cancel", @"Emulation Alert"),
+                                      NSLocalizedString(@"Unmount", @"Emulation Alert"), nil]
+                completionHandler:^(NSModalResponse returnCode) {
+            if (returnCode == NSAlertSecondButtonReturn)
+                [self doUnmount:item];
+        }];
         
         return;
     }
@@ -892,28 +869,15 @@ dataCellForTableColumn:(NSTableColumn *)tableColumn
     [self doUnmount:item];
 }
 
-- (void)unmountPanelDidEnd:(NSWindow *)sheet
-                returnCode:(int)returnCode
-               contextInfo:(void *)contextInfo
-{
-    EmulationItem *item = contextInfo;
-    
-    if (returnCode == NSAlertAlternateReturn)
-        [self doUnmount:item];
-}
-
 - (BOOL)doUnmount:(EmulationItem *)item
 {
     if (![item unmount])
     {
-        NSBeginAlertSheet([NSString localizedStringWithFormat:
-                           @"The document in \u201C%@\u201D can't be unmounted.",
-                           [item label]],
-                          nil, nil, nil,
-                          [self window],
-                          self, nil, nil, nil,
-                          [NSString localizedStringWithFormat:
-                           @"Check the console for additional information."]);
+        [self beginAlertWithMessage:[NSString localizedStringWithFormat:
+                           @"The document in \u201C%@\u201D can't be unmounted.", [item label]]
+                  informativeText:@"Check the console for additional information."
+                          buttons:nil
+                completionHandler:nil];
         
         return NO;
     }
@@ -949,36 +913,25 @@ dataCellForTableColumn:(NSTableColumn *)tableColumn
     if (![item isRemovable])
         return;
     
-    NSBeginAlertSheet([NSString localizedStringWithFormat:
-                       @"Are you sure you want to delete the device \u201C%@\u201D?",
-                       [item label]],
-                      NSLocalizedString(@"Delete", @"Emulation Alert"),
-                      NSLocalizedString(@"Cancel", @"Emulation Alert"),
-                      nil,
-                      [self window], self,
-                      @selector(deletePanelDidEnd:returnCode:contextInfo:),
-                      nil, item,
-                      [NSString localizedStringWithFormat:
-                       @"This might also delete the devices connected to \u201C%@\u201D.",
-                       [item label]]);
+    [self beginAlertWithMessage:[NSString localizedStringWithFormat:
+                       @"Are you sure you want to delete the device \u201C%@\u201D?", [item label]]
+                  informativeText:[NSString localizedStringWithFormat:
+                       @"This might also delete the devices connected to \u201C%@\u201D.", [item label]]
+                          buttons:[NSArray arrayWithObjects:
+                                      NSLocalizedString(@"Delete", @"Emulation Alert"),
+                                      NSLocalizedString(@"Cancel", @"Emulation Alert"), nil]
+                completionHandler:^(NSModalResponse returnCode) {
+            if (returnCode == NSAlertFirstButtonReturn)
+            {
+                [item remove];
+                
+                [self updateWindow:self];
+                
+                [document updateChangeCount:NSChangeDone];
+            }
+        }];
     
     return;
-}
-
-- (void)deletePanelDidEnd:(NSWindow *)sheet
-               returnCode:(int)returnCode
-              contextInfo:(void *)contextInfo
-{
-    if (returnCode == NSAlertDefaultReturn)
-    {
-        EmulationItem *item = contextInfo;
-        
-        [item remove];
-        
-        [self updateWindow:self];
-        
-        [document updateChangeCount:NSChangeDone];
-    }
 }
 
 - (BOOL)connect:(NSString *)thePath
@@ -994,46 +947,20 @@ dataCellForTableColumn:(NSTableColumn *)tableColumn
         return [self doConnect:path toItem:theItem];
     else
     {
-        NSDictionary *dict = [[NSDictionary dictionaryWithObjectsAndKeys:
-                               path, @"path",
-                               theLabel, @"label",
-                               [NSValue valueWithPointer:theItem], @"item",
-                               nil] retain];
-        
-        NSBeginAlertSheet([NSString localizedStringWithFormat:
-                           @"Are you sure you want to replace the device \u201C%@\u201D?",
-                           [theItem label]],
-                          NSLocalizedString(@"Replace", @"Emulation Alert"),
-                          NSLocalizedString(@"Cancel", @"Emulation Alert"),
-                          nil,
-                          [self window], self,
-                          @selector(connectPanelDidEnd:returnCode:contextInfo:),
-                          nil, dict,
-                          [NSString localizedStringWithFormat:
-                           @"This might also delete the devices connected to \u201C%@\u201D.",
-                           [theItem label]]);
+        [self beginAlertWithMessage:[NSString localizedStringWithFormat:
+                           @"Are you sure you want to replace the device \u201C%@\u201D?", [theItem label]]
+                  informativeText:[NSString localizedStringWithFormat:
+                           @"This might also delete the devices connected to \u201C%@\u201D.", [theItem label]]
+                          buttons:[NSArray arrayWithObjects:
+                                      NSLocalizedString(@"Replace", @"Emulation Alert"),
+                                      NSLocalizedString(@"Cancel", @"Emulation Alert"), nil]
+                completionHandler:^(NSModalResponse returnCode) {
+            if (returnCode == NSAlertFirstButtonReturn)
+                [self doConnect:path toItem:theItem];
+        }];
     }
     
     return YES;
-}
-
-- (void)connectPanelDidEnd:(NSWindow *)sheet
-                returnCode:(int)returnCode
-               contextInfo:(void *)contextInfo
-{
-    NSDictionary *dict = (NSDictionary *)contextInfo;
-    
-    if (returnCode == NSAlertDefaultReturn)
-    {
-        [sheet orderOut:self];
-        
-        EmulationItem *item = (EmulationItem *)[[dict objectForKey:@"item"] pointerValue];
-        NSString *path = [dict objectForKey:@"path"];
-        
-        [self doConnect:path toItem:item];
-    }
-    
-    [dict release];
 }
 
 - (BOOL)doConnect:(NSString *)thePath
@@ -1048,13 +975,10 @@ dataCellForTableColumn:(NSTableColumn *)tableColumn
         return YES;
     }
     else
-        NSBeginAlertSheet([NSString localizedStringWithFormat:
-                           @"The device could not be connected."],
-                          nil, nil, nil,
-                          [self window],
-                          self, nil, nil, nil,
-                          [NSString localizedStringWithFormat:
-                           @"Check the console for additional information."]);
+        [self beginAlertWithMessage:@"The device could not be connected."
+                  informativeText:@"Check the console for additional information."
+                          buttons:nil
+                completionHandler:nil];
     
     return NO;
 }

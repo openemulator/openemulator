@@ -465,7 +465,7 @@
     if ([settingType compare:@"select"] == NSOrderedSame)
     {
         NSArray *optionKeys = [settingsOptionKeys objectAtIndex:index];
-        value = [NSString stringWithFormat:@"%d", [optionKeys indexOfObject:value]];
+        value = [NSString stringWithFormat:@"%lu", (unsigned long)[optionKeys indexOfObject:value]];
     }
     
     return value;

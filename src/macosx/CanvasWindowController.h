@@ -31,6 +31,8 @@
 - (void *)device;
 - (CanvasView *)canvasView;
 
+- (void)pasteString:(NSString *)text;
+
 - (IBAction)setHalfSize:(id)sender;
 - (IBAction)setActualSize:(id)sender;
 - (IBAction)setDoubleSize:(id)sender;

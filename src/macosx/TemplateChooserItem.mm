@@ -8,8 +8,6 @@
  * Controls a template chooser item
  */
 
-#import "Quartz/Quartz.h"
-
 #import "TemplateChooserItem.h"
 
 #import "NSStringAdditions.h"
@@ -62,35 +60,18 @@
     loaded = YES;
 }
 
-- (NSString *)imageRepresentationType
-{
-    return IKImageBrowserNSImageRepresentationType;
-}
-
-- (id)imageRepresentation
+- (NSImage *)image
 {
     [self update];
     
     return image;
 }
 
-- (NSString *)imageTitle
+- (NSString *)title
 {
     [self update];
     
     return label;
-}
-
-- (NSString *)imageSubtitle
-{
-    return @"";
-}
-
-- (NSString *)imageUID
-{
-    [self update];
-    
-    return path;
 }
 
 - (NSString *)description

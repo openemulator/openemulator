@@ -150,9 +150,8 @@
     [view setHidden:YES];
     
     NSRect windowRect = [window frame];
-    CGFloat difference = (([view frame].size.height - 
-                           [[window contentView] frame].size.height) *
-                          [window userSpaceScaleFactor]);
+    CGFloat difference = ([view frame].size.height -
+                          [[window contentView] frame].size.height);
     windowRect.origin.y -= difference;
     windowRect.size.height += difference;
     
@@ -210,11 +209,10 @@
     NSString *path = [defaults stringForKey:@"OEDefaultTemplatePath"];
     [templateChooserViewController selectGroup:group andItemWithPath:path];
     
-    [NSApp beginSheet:fTemplateChooserSheet
-       modalForWindow:[self window]
-        modalDelegate:self
-       didEndSelector:@selector(didEndSheet:returnCode:contextInfo:)
-          contextInfo:nil];
+    [[self window] beginSheet:fTemplateChooserSheet
+            completionHandler:^(NSModalResponse returnCode) {
+        [self updateGeneralView];
+    }];
 }
 
 - (void)templateChooserSelectionDidChange:(id)sender
@@ -243,16 +241,7 @@
 
 - (IBAction)closeTemplateChooser:(id)sender
 {
-    [NSApp endSheet:fTemplateChooserSheet];
-}
-
-- (void)didEndSheet:(NSWindow *)sheet
-         returnCode:(int)returnCode
-        contextInfo:(void *)contextInfo
-{ 
-    [sheet orderOut:self];
-    
-    [self updateGeneralView];
+    [[self window] endSheet:fTemplateChooserSheet];
 }
 
 @end

@@ -8,8 +8,6 @@
  * Controls a template chooser view
  */
 
-#import "Quartz/Quartz.h"
-
 #import "TemplateChooserViewController.h"
 #import "TemplateChooserItem.h"
 #import "Document.h"
@@ -21,6 +19,86 @@
 
 #define EMULATION_PACKAGE_PATH_EXTENSION	@"emulation"
 #define EMULATION_FILE_PATH_EXTENSION		@"xml"
+
+#define ITEM_IDENTIFIER @"TemplateItem"
+#define ITEM_WIDTH 108
+#define ITEM_IMAGE_HEIGHT 64
+#define ITEM_LABEL_HEIGHT 18
+
+@protocol TemplateItemTarget
+
+- (void)templateItemWasDoubleClicked;
+
+@end
+
+@interface TemplateItemView : NSView
+{
+    id <TemplateItemTarget> doubleClickTarget;
+}
+
+- (void)setDoubleClickTarget:(id <TemplateItemTarget>)target;
+
+@end
+
+@implementation TemplateItemView
+
+- (void)setDoubleClickTarget:(id <TemplateItemTarget>)target
+{
+    doubleClickTarget = target;
+}
+
+- (void)mouseDown:(NSEvent *)theEvent
+{
+    // Let the collection view update the selection first
+    [super mouseDown:theEvent];
+    
+    if ([theEvent clickCount] == 2)
+        [doubleClickTarget templateItemWasDoubleClicked];
+}
+
+@end
+
+@interface TemplateCollectionViewItem : NSCollectionViewItem
+@end
+
+@implementation TemplateCollectionViewItem
+
+- (void)loadView
+{
+    NSRect frame = NSMakeRect(0, 0, ITEM_WIDTH, ITEM_IMAGE_HEIGHT + ITEM_LABEL_HEIGHT);
+    [self setView:[[[TemplateItemView alloc] initWithFrame:frame] autorelease]];
+    
+    NSImageView *imageView;
+    imageView = [[[NSImageView alloc] initWithFrame:
+                  NSMakeRect(0, ITEM_LABEL_HEIGHT, ITEM_WIDTH, ITEM_IMAGE_HEIGHT)] autorelease];
+    [imageView setImageScaling:NSImageScaleProportionallyDown];
+    [imageView unregisterDraggedTypes];
+    [[self view] addSubview:imageView];
+    [self setImageView:imageView];
+    
+    NSTextField *textField = [NSTextField labelWithString:@""];
+    [textField setFrame:NSMakeRect(0, 0, ITEM_WIDTH, ITEM_LABEL_HEIGHT - 2)];
+    [textField setAlignment:NSTextAlignmentCenter];
+    [textField setFont:[NSFont messageFontOfSize:11]];
+    [[textField cell] setLineBreakMode:NSLineBreakByTruncatingMiddle];
+    [textField setWantsLayer:YES];
+    [[textField layer] setCornerRadius:4];
+    [[self view] addSubview:textField];
+    [self setTextField:textField];
+}
+
+- (void)setSelected:(BOOL)selected
+{
+    [super setSelected:selected];
+    
+    [[self textField] setDrawsBackground:selected];
+    [[self textField] setBackgroundColor:[NSColor selectedContentBackgroundColor]];
+    [[self textField] setTextColor:(selected ?
+                                    [NSColor alternateSelectedControlTextColor] :
+                                    [NSColor labelColor])];
+}
+
+@end
 
 @implementation TemplateChooserViewController
 
@@ -60,7 +138,7 @@
     [self loadGroups];
     
     [fTableView reloadData];
-    [fImageBrowserView reloadData];
+    [self reloadItems];
     
     [self selectGroup:group andItemWithPath:path];
 }
@@ -70,30 +148,25 @@
     [self loadGroups];
     
     tableCell = [[VerticallyCenteredTextFieldCell alloc] init];
-    [tableCell setControlSize:NSSmallControlSize];
+    [tableCell setControlSize:NSControlSizeSmall];
     [tableCell setFont:[NSFont labelFontOfSize:[NSFont smallSystemFontSize]]];
     [tableCell setHorizontalInset:5];
     
-    NSDictionary *titleAttributes;
-    titleAttributes = [NSDictionary dictionaryWithObjectsAndKeys:
-                       [NSFont messageFontOfSize:11], NSFontAttributeName,
-                       [NSColor blackColor], NSForegroundColorAttributeName,
-                       nil];
-    NSDictionary *subtitleAttributes;
-    subtitleAttributes = [NSDictionary dictionaryWithObjectsAndKeys:
-                          [NSFont messageFontOfSize:11], NSFontAttributeName,
-                          [NSColor whiteColor], NSForegroundColorAttributeName,
-                          nil];
-    [fImageBrowserView setAllowsEmptySelection:NO];
-    [fImageBrowserView setAllowsMultipleSelection:NO];
-    [fImageBrowserView setCellsStyleMask:IKCellsStyleTitled];
-    [fImageBrowserView setCellSize:NSMakeSize(108, 64)];
-    [fImageBrowserView setDelegate:self];
-    [fImageBrowserView setDataSource:self];
-    [fImageBrowserView setValue:titleAttributes
-                         forKey:IKImageBrowserCellsTitleAttributesKey];
-    [fImageBrowserView setValue:subtitleAttributes
-                         forKey:IKImageBrowserCellsHighlightedTitleAttributesKey];
+    NSCollectionViewFlowLayout *layout;
+    layout = [[[NSCollectionViewFlowLayout alloc] init] autorelease];
+    [layout setItemSize:NSMakeSize(ITEM_WIDTH, ITEM_IMAGE_HEIGHT + ITEM_LABEL_HEIGHT)];
+    [layout setMinimumInteritemSpacing:8];
+    [layout setMinimumLineSpacing:8];
+    [layout setSectionInset:NSEdgeInsetsMake(8, 8, 8, 8)];
+    
+    [fCollectionView setCollectionViewLayout:layout];
+    [fCollectionView registerClass:[TemplateCollectionViewItem class]
+             forItemWithIdentifier:ITEM_IDENTIFIER];
+    [fCollectionView setSelectable:YES];
+    [fCollectionView setAllowsEmptySelection:NO];
+    [fCollectionView setAllowsMultipleSelection:NO];
+    [fCollectionView setDelegate:self];
+    [fCollectionView setDataSource:self];
     
     [fTableView setDelegate:self];
     [fTableView setDataSource:self];
@@ -150,6 +223,13 @@
         if (item)
             [[items objectForKey:theGroup] addObject:item];
     }
+}
+
+// The flow layout keeps the old item positions unless it is invalidated
+- (void)reloadItems
+{
+    [fCollectionView reloadData];
+    [[fCollectionView collectionViewLayout] invalidateLayout];
 }
 
 - (void)loadGroups
@@ -296,9 +376,8 @@ objectValueForTableColumn:(NSTableColumn *)aTableColumn
     if (rowIndex != -1)
         selectedGroup = [[groups objectAtIndex:rowIndex] copy];
     
-    [fImageBrowserView reloadData];
-    [fImageBrowserView setSelectionIndexes:[NSIndexSet indexSetWithIndex:0]
-                      byExtendingSelection:NO];
+    [self reloadItems];
+    [self selectItemAtIndex:0];
 }
 
 - (NSCell *)tableView:(NSTableView *)tableView
@@ -310,7 +389,8 @@ dataCellForTableColumn:(NSTableColumn *)tableColumn
 
 
 
-- (NSUInteger)numberOfItemsInImageBrowser:(IKImageBrowserView *)aBrowser
+- (NSInteger)collectionView:(NSCollectionView *)collectionView
+     numberOfItemsInSection:(NSInteger)section
 {
     if (!selectedGroup)
         return 0;
@@ -321,39 +401,70 @@ dataCellForTableColumn:(NSTableColumn *)tableColumn
     return [[items objectForKey:selectedGroup] count];
 }
 
-- (id)imageBrowser:(IKImageBrowserView *)aBrowser itemAtIndex:(NSUInteger)index
+- (NSCollectionViewItem *)collectionView:(NSCollectionView *)collectionView
+     itemForRepresentedObjectAtIndexPath:(NSIndexPath *)indexPath
 {
-    if (!selectedGroup)
-        return nil;
+    NSCollectionViewItem *viewItem;
+    viewItem = [collectionView makeItemWithIdentifier:ITEM_IDENTIFIER
+                                         forIndexPath:indexPath];
     
-    return [[items objectForKey:selectedGroup] objectAtIndex:index];
+    TemplateChooserItem *item = [[items objectForKey:selectedGroup]
+                                 objectAtIndex:[indexPath item]];
+    [[viewItem imageView] setImage:[item image]];
+    [[viewItem textField] setStringValue:([item title] ? [item title] : @"")];
+    [(TemplateItemView *)[viewItem view] setDoubleClickTarget:(id <TemplateItemTarget>)self];
+    
+    return viewItem;
 }
 
-- (void)imageBrowserSelectionDidChange:(IKImageBrowserView *)aBrowser
+- (void)collectionView:(NSCollectionView *)collectionView
+didSelectItemsAtIndexPaths:(NSSet<NSIndexPath *> *)indexPaths
 {
-    NSString *label = @"";
-    NSImage *image = nil;
-    NSString *description = @"";
+    [self updateSelectedItem];
+}
+
+- (TemplateChooserItem *)selectedItem
+{
+    NSIndexPath *indexPath = [[fCollectionView selectionIndexPaths] anyObject];
+    NSArray *groupItems = [items objectForKey:selectedGroup];
+    if (!indexPath || ([indexPath item] >= [groupItems count]))
+        return nil;
     
-    NSUInteger index = [[fImageBrowserView selectionIndexes] firstIndex];
-    if (index != NSNotFound)
-    {
-        TemplateChooserItem *item = [self imageBrowser:fImageBrowserView
-                                   itemAtIndex:index];
-        label = [item imageTitle];
-        image = [item imageRepresentation];
-        description = [item description];
-    }
-    [fSelectedItemLabelView setStringValue:label];
-    [fSelectedItemImageView setImage:image];
-    [fSelectedItemDescriptionView setStringValue:description];
+    return [groupItems objectAtIndex:[indexPath item]];
+}
+
+// Selecting from code does not notify the delegate
+- (void)selectItemAtIndex:(NSInteger)index
+{
+    NSSet *indexPaths = [NSSet set];
+    if (index < [fCollectionView numberOfItemsInSection:0])
+        indexPaths = [NSSet setWithObject:
+                      [NSIndexPath indexPathForItem:index inSection:0]];
+    
+    // Assigning replaces the selection, selectItemsAtIndexPaths: would add to it
+    [fCollectionView setSelectionIndexPaths:indexPaths];
+    [fCollectionView layoutSubtreeIfNeeded];
+    [fCollectionView scrollToItemsAtIndexPaths:indexPaths
+                                scrollPosition:NSCollectionViewScrollPositionNearestHorizontalEdge];
+    
+    [self updateSelectedItem];
+}
+
+- (void)updateSelectedItem
+{
+    TemplateChooserItem *item = [self selectedItem];
+    NSString *label = [item title];
+    NSString *description = [item description];
+    
+    [fSelectedItemLabelView setStringValue:(label ? label : @"")];
+    [fSelectedItemImageView setImage:[item image]];
+    [fSelectedItemDescriptionView setStringValue:(description ? description : @"")];
     
     if ([delegate respondsToSelector:@selector(templateChooserSelectionDidChange:)])
         [delegate templateChooserSelectionDidChange:self];
 }
 
-- (void)imageBrowser:(IKImageBrowserView *)aBrowser
-cellWasDoubleClickedAtIndex:(NSUInteger)index
+- (void)templateItemWasDoubleClicked
 {
     if ([delegate respondsToSelector:@selector(templateChooserItemWasDoubleClicked:)])
         [delegate templateChooserItemWasDoubleClicked:self];
@@ -388,10 +499,7 @@ cellWasDoubleClickedAtIndex:(NSUInteger)index
             itemIndex = i;
     }
     
-    [fImageBrowserView setSelectionIndexes:[NSIndexSet indexSetWithIndex:itemIndex]
-                      byExtendingSelection:NO];
-    NSRect itemRect = [fImageBrowserView itemFrameAtIndex:itemIndex];
-    [(NSView *)fImageBrowserView scrollPoint:itemRect.origin];
+    [self selectItemAtIndex:itemIndex];
 }
 
 - (NSString *)selectedGroup
@@ -404,13 +512,7 @@ cellWasDoubleClickedAtIndex:(NSUInteger)index
 
 - (NSString *)selectedItemPath
 {
-    NSUInteger imageIndex = [[fImageBrowserView selectionIndexes] firstIndex];
-    if (imageIndex == NSNotFound)
-        return nil;
-    
-    TemplateChooserItem *item = [self imageBrowser:fImageBrowserView
-                                       itemAtIndex:imageIndex];
-    return [[[item path] copy] autorelease];
+    return [[[[self selectedItem] path] copy] autorelease];
 }
 
 @end

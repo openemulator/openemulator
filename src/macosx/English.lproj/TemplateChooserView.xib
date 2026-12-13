@@ -9,7 +9,7 @@
         <customObject id="-2" userLabel="File's Owner" customClass="TemplateChooserViewController">
             <connections>
                 <outlet property="fHorizontalSplitView" destination="188" id="325"/>
-                <outlet property="fImageBrowserView" destination="194" id="265"/>
+                <outlet property="fCollectionView" destination="194" id="265"/>
                 <outlet property="fSelectedItemDescriptionView" destination="293" id="302"/>
                 <outlet property="fSelectedItemImageView" destination="291" id="303"/>
                 <outlet property="fSelectedItemLabelView" destination="292" id="304"/>
@@ -88,7 +88,7 @@
                                                 <rect key="frame" x="0.0" y="0.0" width="449" height="225"/>
                                                 <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
                                                 <subviews>
-                                                    <customView id="194" customClass="IKImageBrowserView">
+                                                    <customView id="194" customClass="NSCollectionView">
                                                         <rect key="frame" x="0.0" y="0.0" width="449" height="225"/>
                                                         <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
                                                     </customView>

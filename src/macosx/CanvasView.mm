@@ -63,22 +63,6 @@ static void setKeyboardLEDs(void *userData, CanvasKeyboardLEDs value)
     [pool drain];
 }
 
-static CVReturn displayLinkCallback(CVDisplayLinkRef displayLink,
-                                    const CVTimeStamp *now,
-                                    const CVTimeStamp *outputTime,
-                                    CVOptionFlags flagsIn,
-                                    CVOptionFlags *flagsOut,
-                                    void *displayLinkContext)
-{
-    NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
-    
-    [(CanvasView *)displayLinkContext vsync];
-    
-    [pool drain];
-    
-    return kCVReturnSuccess;
-}
-
 // Class
 
 - (id)initWithFrame:(NSRect)rect
@@ -108,6 +92,10 @@ static CVReturn displayLinkCallback(CVDisplayLinkRef displayLink,
     
     if (self)
     {
+        // The canvas sizes its viewport in points, so render at 1x and let
+        // the system scale the surface on Retina displays
+        [self setWantsBestResolutionOpenGLSurface:NO];
+        
         // From:
         //   http://stuff.mit.edu/afs/sipb/project/darwin/src/
         //   modules/AppleADBKeyboard/AppleADBKeyboard.cpp
@@ -233,9 +221,6 @@ static CVReturn displayLinkCallback(CVDisplayLinkRef displayLink,
     [userDefaults removeObserver:self
                       forKeyPath:@"OEVideoEnableShader"];
     
-    if (displayLink)
-        CVDisplayLinkRelease(displayLink);
-    
     [super dealloc];
 }
 
@@ -254,8 +239,8 @@ static CVReturn displayLinkCallback(CVDisplayLinkRef displayLink,
                       context:nil];
     
     [self registerForDraggedTypes:[NSArray arrayWithObjects:
-                                   NSStringPboardType,
-                                   NSFilenamesPboardType, 
+                                   NSPasteboardTypeString,
+                                   NSPasteboardTypeFileURL, 
                                    nil]];
     
     [self initOpenGL];
@@ -270,7 +255,7 @@ static CVReturn displayLinkCallback(CVDisplayLinkRef displayLink,
     else if (action == @selector(paste:))
     {
         NSPasteboard *pasteboard = [NSPasteboard generalPasteboard];
-        return [[pasteboard types] containsObject:NSStringPboardType];
+        return [[pasteboard types] containsObject:NSPasteboardTypeString];
     }
     else if (action == @selector(delete:))
         return [self isPaperCanvas];
@@ -295,8 +280,8 @@ static CVReturn displayLinkCallback(CVDisplayLinkRef displayLink,
 
 - (BOOL)isMouseInView
 {
-    NSPoint mouseLocation = [self convertPoint:[[self window] convertScreenToBase:
-                                                [NSEvent mouseLocation]]
+    NSPoint mouseLocation = [self convertPoint:[[self window] convertRectFromScreen:
+                                                (NSRect){[NSEvent mouseLocation], NSZeroSize}].origin
                                       fromView:nil];
     
     return NSMouseInRect(mouseLocation, [self bounds], [self isFlipped]);
@@ -360,7 +345,7 @@ static CVReturn displayLinkCallback(CVDisplayLinkRef displayLink,
     [document unlockEmulation];
     
     if ([self isMouseInView])
-        [self mouseEntered:nil];
+        [self enterCanvasMouse];
     
 /*    NSTrackingAreaOptions options = (NSTrackingMouseEnteredAndExited |
                                      NSTrackingMouseMoved |
@@ -385,7 +370,7 @@ static CVReturn displayLinkCallback(CVDisplayLinkRef displayLink,
         return;
     
     if ([self isMouseInView])
-        [self mouseExited:nil];
+        [self exitCanvasMouse];
     
     [document lockEmulation];
     
@@ -403,13 +388,12 @@ static CVReturn displayLinkCallback(CVDisplayLinkRef displayLink,
 - (NSDragOperation)draggingEntered:(id <NSDraggingInfo>)sender
 {
     NSPasteboard *pasteboard = [sender draggingPasteboard];
-    if ([[pasteboard types] containsObject:NSFilenamesPboardType])
+    if ([[pasteboard types] containsObject:NSPasteboardTypeFileURL])
     {
         DocumentController *documentController;
         documentController = [NSDocumentController sharedDocumentController];
         
-        NSString *path = [[pasteboard propertyListForType:NSFilenamesPboardType]
-                          objectAtIndex:0];
+        NSString *path = [[NSURL URLFromPasteboard:pasteboard] path];
         NSString *pathExtension = [[path pathExtension] lowercaseString];
         
         if ([[documentController diskImagePathExtensions] containsObject:pathExtension])
@@ -424,7 +408,7 @@ static CVReturn displayLinkCallback(CVDisplayLinkRef displayLink,
                  [[documentController textPathExtensions] containsObject:pathExtension])
             return NSDragOperationCopy;
     }
-    else if ([[pasteboard types] containsObject:NSStringPboardType])
+    else if ([[pasteboard types] containsObject:NSPasteboardTypeString])
         return NSDragOperationCopy;
     
     return NSDragOperationNone;
@@ -434,17 +418,16 @@ static CVReturn displayLinkCallback(CVDisplayLinkRef displayLink,
 {
     NSPasteboard *pasteboard = [sender draggingPasteboard];
     
-    if ([[pasteboard types] containsObject:NSFilenamesPboardType])
+    if ([[pasteboard types] containsObject:NSPasteboardTypeFileURL])
     {
         NSPasteboard *pasteboard = [sender draggingPasteboard];
-        NSString *path = [[pasteboard propertyListForType:NSFilenamesPboardType]
-                          objectAtIndex:0];
+        NSString *path = [[NSURL URLFromPasteboard:pasteboard] path];
         
         DocumentController *documentController;
         documentController = [NSDocumentController sharedDocumentController];
         return [documentController openFile:path inWindow:[self window]];
     }
-    else if ([[pasteboard types] containsObject:NSStringPboardType])
+    else if ([[pasteboard types] containsObject:NSPasteboardTypeString])
     {
         CanvasWindowController *canvasWindowController = [[self window] windowController];
         Document *document = [canvasWindowController document];
@@ -453,7 +436,7 @@ static CVReturn displayLinkCallback(CVDisplayLinkRef displayLink,
         if (!canvas)
             return NO;
         
-        wstring clipboard = [[pasteboard stringForType:NSStringPboardType] cppWString];
+        wstring clipboard = [[pasteboard stringForType:NSPasteboardTypeString] cppWString];
         
         [document lockEmulation];
         
@@ -494,9 +477,11 @@ static CVReturn displayLinkCallback(CVDisplayLinkRef displayLink,
     if (!canvas)
         return;
     
-    GLint value = 1;
+    // The display link paces the drawing: waiting for the vertical retrace
+    // too would block the main thread
+    GLint value = 0;
     [[self openGLContext] setValues:&value
-                       forParameter:NSOpenGLCPSwapInterval]; 
+                       forParameter:NSOpenGLContextParameterSwapInterval]; 
     
     [[self openGLContext] makeCurrentContext];
     
@@ -504,21 +489,20 @@ static CVReturn displayLinkCallback(CVDisplayLinkRef displayLink,
     
     [NSOpenGLContext clearCurrentContext];
     
-    if (CVDisplayLinkCreateWithActiveCGDisplays(&displayLink) == kCVReturnSuccess)
-    {
-        CVDisplayLinkSetOutputCallback(displayLink, &displayLinkCallback, self);
-        
-        cglContextObj = (CGLContextObj)[[self openGLContext] CGLContextObj];
-        cglPixelFormatObj = (CGLPixelFormatObj)[[self pixelFormat] CGLPixelFormatObj];
-        
-        CVDisplayLinkSetCurrentCGDisplayFromOpenGLContext(displayLink,
-                                                          cglContextObj,
-                                                          cglPixelFormatObj);
-    }
+    cglContextObj = (CGLContextObj)[[self openGLContext] CGLContextObj];
+    
+    displayLink = [[self displayLinkWithTarget:self selector:@selector(vsync)] retain];
+    [displayLink setPaused:YES];
+    [displayLink addToRunLoop:[NSRunLoop mainRunLoop] forMode:NSRunLoopCommonModes];
 }
 
 - (void)freeOpenGL
 {
+    // The display link retains the view until it is invalidated
+    [displayLink invalidate];
+    [displayLink release];
+    displayLink = nil;
+    
     CanvasWindowController *canvasWindowController = [[self window] windowController];
     OpenGLCanvas *canvas = (OpenGLCanvas *)[canvasWindowController canvas];
     
@@ -546,7 +530,7 @@ static CVReturn displayLinkCallback(CVDisplayLinkRef displayLink,
 
 - (void)startDisplayLink
 {
-    CVDisplayLinkStart(displayLink);
+    [displayLink setPaused:NO];
     
     /*	[[NSNotificationCenter defaultCenter] addObserver:self
      selector:@selector(globalFrameDidChange:)
@@ -556,21 +540,14 @@ static CVReturn displayLinkCallback(CVDisplayLinkRef displayLink,
 
 - (void)stopDisplayLink
 {
-    CVDisplayLinkStop(displayLink);
+    [displayLink setPaused:YES];
     
     //	[[NSNotificationCenter defaultCenter] removeObserver:self];
 }
 
 - (BOOL)displayLinkRunning
 {
-    return CVDisplayLinkIsRunning(displayLink);
-}
-
-- (void)globalFrameDidChange:(NSNotification*)notification
-{
-    CVDisplayLinkSetCurrentCGDisplayFromOpenGLContext(displayLink,
-                                                      cglContextObj,
-                                                      cglPixelFormatObj);
+    return displayLink && ![displayLink isPaused];
 }
 
 - (BOOL)isDisplayCanvas
@@ -764,11 +741,6 @@ static CVReturn displayLinkCallback(CVDisplayLinkRef displayLink,
     NSImage *theImage = [[[NSImage alloc] init] autorelease];
     [theImage addRepresentation:rep];
     
-    [theImage setFlipped:YES];
-    // This flips the rep
-    [theImage lockFocusOnRepresentation:rep];
-    [theImage unlockFocus];
-    
     return theImage;
 }
 
@@ -835,7 +807,7 @@ static CVReturn displayLinkCallback(CVDisplayLinkRef displayLink,
     CGEventFlags modifierFlags = CGEventGetFlags(event);
     CFRelease(event);
     
-    bool hostCapsLock = modifierFlags & NSAlphaShiftKeyMask;
+    bool hostCapsLock = modifierFlags & NSEventModifierFlagCapsLock;
     bool emulationCapsLock = OEGetBit(keyboardLEDs, CANVAS_KL_CAPSLOCK);
     if (hostCapsLock != emulationCapsLock)
     {
@@ -941,6 +913,11 @@ static CVReturn displayLinkCallback(CVDisplayLinkRef displayLink,
 
 - (void)mouseEntered:(NSEvent *)theEvent
 {
+    [self enterCanvasMouse];
+}
+
+- (void)enterCanvasMouse
+{
     CanvasWindowController *canvasWindowController = [[self window] windowController];
     Document *document = [canvasWindowController document];
     OpenGLCanvas *canvas = (OpenGLCanvas *)[canvasWindowController canvas];
@@ -956,6 +933,11 @@ static CVReturn displayLinkCallback(CVDisplayLinkRef displayLink,
 }
 
 - (void)mouseExited:(NSEvent *)theEvent
+{
+    [self exitCanvasMouse];
+}
+
+- (void)exitCanvasMouse
 {
     CanvasWindowController *canvasWindowController = [[self window] windowController];
     Document *document = [canvasWindowController document];
@@ -1154,15 +1136,15 @@ static CVReturn displayLinkCallback(CVDisplayLinkRef displayLink,
     
     if ([theString length])
     {
-        NSArray *pasteboardTypes = [NSArray arrayWithObjects:NSStringPboardType, nil];
+        NSArray *pasteboardTypes = [NSArray arrayWithObjects:NSPasteboardTypeString, nil];
         [pasteboard declareTypes:pasteboardTypes owner:self];
         
         [pasteboard setString:theString
-                      forType:NSStringPboardType];
+                      forType:NSPasteboardTypeString];
     }
     else
     {
-        NSArray *pasteboardTypes = [NSArray arrayWithObjects:NSTIFFPboardType, nil];
+        NSArray *pasteboardTypes = [NSArray arrayWithObjects:NSPasteboardTypeTIFF, nil];
         [pasteboard declareTypes:pasteboardTypes owner:self];
         
         NSRect rect;
@@ -1172,7 +1154,7 @@ static CVReturn displayLinkCallback(CVDisplayLinkRef displayLink,
         NSImage *image = [self canvasImage:rect];
         
         [pasteboard setData:[image TIFFRepresentation]
-                    forType:NSTIFFPboardType];
+                    forType:NSPasteboardTypeTIFF];
     }
 }
 
@@ -1198,7 +1180,7 @@ static CVReturn displayLinkCallback(CVDisplayLinkRef displayLink,
 - (void)paste:(id)sender
 {
     NSPasteboard *pasteboard = [NSPasteboard generalPasteboard];
-    [self pasteString:[pasteboard stringForType:NSStringPboardType]];
+    [self pasteString:[pasteboard stringForType:NSPasteboardTypeString]];
 }
 
 - (void)startSpeaking:(id)sender
@@ -1207,7 +1189,7 @@ static CVReturn displayLinkCallback(CVDisplayLinkRef displayLink,
     if (theString)
     {
         NSTextView *dummy = [[[NSTextView alloc] init] autorelease];
-        [dummy insertText:theString];
+        [dummy insertText:theString replacementRange:NSMakeRange(0, 0)];
         [dummy startSpeaking:self];
         
         [theString release];

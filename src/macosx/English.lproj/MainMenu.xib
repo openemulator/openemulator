@@ -23,12 +23,6 @@
                                     <action selector="orderFrontStandardAboutPanel:" target="-1" id="900"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Check for Updates..." hidden="YES" enabled="NO" id="449">
-                                <modifierMask key="keyEquivalentModifierMask"/>
-                                <connections>
-                                    <action selector="checkForUpdates:" target="724" id="725"/>
-                                </connections>
-                            </menuItem>
                             <menuItem title="Donate..." hidden="YES" enabled="NO" id="926">
                                 <modifierMask key="keyEquivalentModifierMask"/>
                             </menuItem>
@@ -400,6 +394,5 @@
         </customObject>
         <customObject id="973" customClass="LibraryWindowController"/>
         <customObject id="935" customClass="PreferencesWindowController"/>
-        <customObject id="724" userLabel="Updater" customClass="SUUpdater"/>
     </objects>
 </document>

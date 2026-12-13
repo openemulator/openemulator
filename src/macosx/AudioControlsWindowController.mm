@@ -52,7 +52,7 @@
     [self setWindowFrameAutosaveName:@"AudioControls"];
     
     [[self window] registerForDraggedTypes:[NSArray arrayWithObjects:
-                                            NSFilenamesPboardType,
+                                            NSPasteboardTypeFileURL,
                                             nil]];
     [[self window] setDelegate:self];
     
@@ -73,10 +73,9 @@
 {
     NSPasteboard *pasteboard = [sender draggingPasteboard];
     
-    if ([[pasteboard types] containsObject:NSFilenamesPboardType])
+    if ([[pasteboard types] containsObject:NSPasteboardTypeFileURL])
     {
-        NSString *path = [[pasteboard propertyListForType:NSFilenamesPboardType]
-                          objectAtIndex:0];
+        NSString *path = [[NSURL URLFromPasteboard:pasteboard] path];
         NSString *pathExtension = [[path pathExtension] lowercaseString];
         
         if ([[fDocumentController audioPathExtensions] containsObject:pathExtension])
@@ -88,10 +87,9 @@
 - (BOOL)performDragOperation:(id <NSDraggingInfo>)sender
 {
     NSPasteboard *pasteboard = [sender draggingPasteboard];
-    if ([[pasteboard types] containsObject:NSFilenamesPboardType])
+    if ([[pasteboard types] containsObject:NSPasteboardTypeFileURL])
     {
-        NSString *path = [[pasteboard propertyListForType:NSFilenamesPboardType]
-                          objectAtIndex:0];
+        NSString *path = [[NSURL URLFromPasteboard:pasteboard] path];
         NSString *pathExtension = [[path pathExtension] lowercaseString];
         
         if ([[fDocumentController audioPathExtensions] containsObject:pathExtension])
@@ -107,10 +105,10 @@
 
 - (NSString *)formatTime:(NSInteger)time
 {
-    return [NSString stringWithFormat:@"%02d:%02d:%02d",
-            time / 3600,
-            (time / 60) % 60,
-            time % 60];
+    return [NSString stringWithFormat:@"%02ld:%02ld:%02ld",
+            (long)(time / 3600),
+            (long)((time / 60) % 60),
+            (long)(time % 60)];
 }
 
 - (NSString *)formatSize:(long long)size
@@ -161,8 +159,9 @@
 {
     NSOpenPanel *panel = [NSOpenPanel openPanel];
     
-    [panel setAllowedFileTypes:[fDocumentController audioPathExtensions]];
-    if ([panel runModal] == NSOKButton)
+    [panel setAllowedContentTypes:[fDocumentController contentTypesForPathExtensions:
+                                   [fDocumentController audioPathExtensions]]];
+    if ([panel runModal] == NSModalResponseOK)
     {
         NSString *path = [[panel URL] path];
         [self readFromPath:path];
@@ -262,10 +261,11 @@
 - (IBAction)saveRecording:(id)sender
 {
     NSSavePanel *panel = [NSSavePanel savePanel];
-    [panel setAllowedFileTypes:[NSArray arrayWithObject:@"wav"]];
+    [panel setAllowedContentTypes:[fDocumentController contentTypesForPathExtensions:
+                                   [NSArray arrayWithObject:@"wav"]]];
     [panel setAllowsOtherFileTypes:NO];
     
-    if ([panel runModal] == NSOKButton)
+    if ([panel runModal] == NSModalResponseOK)
     {
         NSString *path = [[panel URL] path];
         [self writeToPath:path];
@@ -289,11 +289,9 @@
                                                   @"Audio Controls.");
         NSString *informativeText = NSLocalizedString(@"Try saving the document to another volume.",
                                                       @"Audio Controls.");
-        NSAlert *alert = [NSAlert alertWithMessageText:messageText
-                                         defaultButton:nil
-                                       alternateButton:nil
-                                           otherButton:nil
-                             informativeTextWithFormat:informativeText];
+        NSAlert *alert = [[[NSAlert alloc] init] autorelease];
+        [alert setMessageText:messageText];
+        [alert setInformativeText:informativeText];
         [alert runModal];
         
         return;

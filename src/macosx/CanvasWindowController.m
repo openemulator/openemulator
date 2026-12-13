@@ -10,6 +10,7 @@
 
 #import "CanvasWindowController.h"
 #import "CanvasWindow.h"
+#import "DocumentController.h"
 
 @implementation CanvasWindowController
 
@@ -319,7 +320,6 @@
             @"Revert to Saved",
             @"AudioControls",
             @"Devices",
-            NSToolbarSeparatorItemIdentifier,
             NSToolbarSpaceItemIdentifier,
             NSToolbarFlexibleSpaceItemIdentifier,
             nil];
@@ -361,7 +361,7 @@
     NSWindow *window = [self window];
     NSSize frameSize = [window frame].size;
     NSSize viewSize = [[window contentView] frame].size;
-    CGFloat userScale = [window userSpaceScaleFactor];
+    CGFloat userScale = 1;
     NSSize titleSize = NSMakeSize(frameSize.width - viewSize.width * userScale,
                                   frameSize.height - viewSize.height * userScale);
     

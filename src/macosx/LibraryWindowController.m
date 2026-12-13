@@ -184,11 +184,10 @@ objectValueForTableColumn:(NSTableColumn *)aTableColumn
     return [[filteredItems objectAtIndex:rowIndex] label];
 }
 
-- (BOOL)tableView:(NSTableView *)aTableView
-writeRowsWithIndexes:(NSIndexSet *)rowIndexes
-     toPasteboard:(NSPasteboard *)pboard
+- (id <NSPasteboardWriting>)tableView:(NSTableView *)aTableView
+              pasteboardWriterForRow:(NSInteger)row
 {
-    LibraryItem *item = [filteredItems objectAtIndex:[rowIndexes firstIndex]];
+    LibraryItem *item = [filteredItems objectAtIndex:row];
 
     NSDictionary *dict = [NSDictionary dictionaryWithObjectsAndKeys:
                           [item path], @"path",
@@ -196,11 +195,10 @@ writeRowsWithIndexes:(NSIndexSet *)rowIndexes
                           [item type], @"type",
                           nil];
     
-    [pboard declareTypes:[NSArray arrayWithObject:@"OEDeviceType"] owner:self];
-    [pboard clearContents];
-    [pboard setPropertyList:dict forType:@"OEDeviceType"];
+    NSPasteboardItem *pasteboardItem = [[[NSPasteboardItem alloc] init] autorelease];
+    [pasteboardItem setPropertyList:dict forType:@"org.openemulator.device"];
     
-    return YES;
+    return pasteboardItem;
 }
 
 

@@ -49,12 +49,9 @@
 {
     if ([[theEvent characters] characterAtIndex:0] == 0x7f)
     {
-        if ([self validateUserInterfaceItem:NULL])
-        {
-            [self delete:self];
-            
-            return YES;
-        }
+        [self delete:self];
+        
+        return YES;
     }
     
     return NO;
@@ -129,8 +126,8 @@
     [self removeTrackingAreas];
     
     NSRange rows = [self rowsInRect:[self visibleRect]];
-    NSPoint mouseLocation = [self convertPoint:[[self window] convertScreenToBase:
-                                                [NSEvent mouseLocation]]
+    NSPoint mouseLocation = [self convertPoint:[[self window] convertRectFromScreen:
+                                                (NSRect){[NSEvent mouseLocation], NSZeroSize}].origin
                                       fromView:nil];
     for (NSInteger row = rows.location;
          row < NSMaxRange(rows);
@@ -140,7 +137,10 @@
                               [NSNumber numberWithInteger:row], @"row",
                               nil];
         EmulationOutlineCell *cell;
-        cell = (EmulationOutlineCell *)[self preparedCellAtColumn:0 row:row];
+        // The button rect depends on the item the cell represents
+        cell = (EmulationOutlineCell *)[[[self tableColumns] objectAtIndex:0]
+                                        dataCellForRow:row];
+        [cell setRepresentedObject:[self itemAtRow:row]];
         [cell addTrackingAreasForView:self
                                inRect:[self rectOfRow:row]
                          withUserInfo:dict

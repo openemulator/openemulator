@@ -309,7 +309,7 @@
         <window title="Hardware Connector" allowsToolTipsWhenApplicationIsInactive="NO" autorecalculatesKeyViewLoop="NO" visibleAtLaunch="NO" animationBehavior="default" id="2459" userLabel="Hardware Connector">
             <windowStyleMask key="styleMask" titled="YES" closable="YES" miniaturizable="YES" resizable="YES"/>
             <windowPositionMask key="initialPositionMask" leftStrut="YES" rightStrut="YES" topStrut="YES" bottomStrut="YES"/>
-            <rect key="contentRect" x="420" y="356" width="600" height="399"/>
+            <rect key="contentRect" x="420" y="356" width="600" height="460"/>
             <rect key="screenRect" x="0.0" y="0.0" width="1280" height="777"/>
             <value key="minSize" type="size" width="600" height="460"/>
             <view key="contentView" id="2460">

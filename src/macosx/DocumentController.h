@@ -66,10 +66,10 @@
 - (void)disableMenuBar;
 - (void)enableMenuBar;
 
+- (NSArray *)contentTypesForPathExtensions:(NSArray *)pathExtensions;
+
 - (IBAction)openHelp:(id)sender;
 - (IBAction)openHomepage:(id)sender;
-- (IBAction)openForums:(id)sender;
 - (IBAction)openDevelopment:(id)sender;
-- (IBAction)openDonate:(id)sender;
 
 @end

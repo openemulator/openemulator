@@ -15,7 +15,9 @@ After cloning this repository, `cd` into it and retrieve the libemulation source
 ### Dependencies
 Install the dependencies for libemulation as described [here](https://github.com/openemulator/libemulation/blob/master/INSTALL.md). When the dependencies are installed, build libemulation:
 
-	cmake -Hmodules/libemulation -Bmodules/libemulation/build -DCMAKE_BUILD_TYPE=Release
+(The Xcode project expects Homebrew in `/opt/homebrew` and builds for Apple Silicon only.)
+
+	cmake -Smodules/libemulation -Bmodules/libemulation/build -DCMAKE_BUILD_TYPE=Release
 	cmake --build modules/libemulation/build --config Release
 
 ### Build

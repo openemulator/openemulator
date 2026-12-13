@@ -57,15 +57,12 @@
 
 - (void)drawImage:(NSImage *)theImage inRect:(NSRect)rect isFlipped:(BOOL)flipped
 {
-    BOOL wasFlipped = [theImage isFlipped];
-    
-    [theImage setFlipped:flipped];
     [theImage drawInRect:rect
                 fromRect:NSZeroRect
-               operation:NSCompositeSourceOver
-                fraction:1];
-    
-    [theImage setFlipped:wasFlipped];
+               operation:NSCompositingOperationSourceOver
+                fraction:1
+          respectFlipped:flipped
+                   hints:nil];
 }
 
 - (void)drawWithFrame:(NSRect)cellFrame inView:(NSView *)controlView
@@ -81,7 +78,7 @@
         [[NSColor colorWithCalibratedWhite:0.94F alpha:1] setFill];
         [[NSColor colorWithCalibratedWhite:0.94F alpha:1] setStroke];
     }
-    else if ([self backgroundStyle] == NSBackgroundStyleDark)
+    else if ([self backgroundStyle] == NSBackgroundStyleEmphasized)
     {
         [[NSColor colorWithCalibratedRed:0.8F green:0.866F blue:0.941F alpha:1] setFill];
         [[NSColor colorWithCalibratedRed:0.157F green:0.306F blue:0.758F alpha:1] setStroke];

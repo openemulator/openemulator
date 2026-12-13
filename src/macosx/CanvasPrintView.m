@@ -54,10 +54,20 @@
     
     NSImage *image = [canvasView canvasImage:ourRect];
     
+    // The first row of the canvas image goes at the minimum y of the view
+    [NSGraphicsContext saveGraphicsState];
+    
+    NSAffineTransform *transform = [NSAffineTransform transform];
+    [transform translateXBy:0 yBy:NSMinY(theRect) + NSMaxY(theRect)];
+    [transform scaleXBy:1 yBy:-1];
+    [transform concat];
+    
     [image drawInRect:theRect
              fromRect:NSZeroRect
-            operation:NSCompositeSourceOver
+            operation:NSCompositingOperationSourceOver
              fraction:1];
+    
+    [NSGraphicsContext restoreGraphicsState];
 }
 
 @end

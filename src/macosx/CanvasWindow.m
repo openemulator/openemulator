@@ -20,7 +20,7 @@
 }
 
 - (id)initWithContentRect:(NSRect)contentRect
-                styleMask:(NSUInteger)windowStyle
+                styleMask:(NSWindowStyleMask)windowStyle
                   backing:(NSBackingStoreType)bufferingType 
                     defer:(BOOL)deferCreation
 {
@@ -59,7 +59,7 @@
 - (BOOL)isFullscreen
 {
     if ([self isOnLionOrBetter])
-        return ([self styleMask] & NSFullScreenWindowMask) == NSFullScreenWindowMask;
+        return ([self styleMask] & NSWindowStyleMaskFullScreen) == NSWindowStyleMaskFullScreen;
     else
         return fullscreen;
 }
@@ -82,8 +82,7 @@
             windowRect = [self frame];
             NSRect contentRect = [[self contentView] frame];
             CGFloat titlebarHeight = (NSHeight(windowRect) -
-                                      ([self userSpaceScaleFactor] * 
-                                       NSHeight(contentRect)));
+                                      NSHeight(contentRect));
             
             NSRect screenRect = [[self screen] frame];
             screenRect.size.height += titlebarHeight;

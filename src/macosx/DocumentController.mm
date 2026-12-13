@@ -9,10 +9,12 @@
  */
 
 #import <Carbon/Carbon.h>
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 #import "DocumentController.h"
 
 #import "Document.h"
+#import "CanvasWindowController.h"
 #import "TemplateChooserWindowController.h"
 #import "AudioControlsWindowController.h"
 #import "LibraryWindowController.h"
@@ -98,6 +100,24 @@ void hidDeviceEventOcurred(void *inContext, IOReturn inResult, void *inSender, I
     [hidDevices release];
     
     [super dealloc];
+}
+
+- (NSArray *)contentTypesForPathExtensions:(NSArray *)pathExtensions
+{
+    NSMutableArray *contentTypes = [NSMutableArray array];
+    
+    for (NSString *pathExtension in pathExtensions)
+    {
+        // Emulations are directories that the Finder shows as files
+        UTType *supertype = ([pathExtension isEqualToString:@"emulation"] ?
+                             UTTypePackage : UTTypeData);
+        UTType *contentType = [UTType typeWithFilenameExtension:pathExtension
+                                               conformingToType:supertype];
+        if (contentType)
+            [contentTypes addObject:contentType];
+    }
+    
+    return contentTypes;
 }
 
 - (NSArray *)diskImagePathExtensions
@@ -478,19 +498,22 @@ void hidDeviceEventOcurred(void *inContext, IOReturn inResult, void *inSender, I
     [fileTypes addObjectsFromArray:diskImagePathExtensions];
     [fileTypes addObjectsFromArray:textPathExtensions];
     
-    [panel setAllowedFileTypes:fileTypes];
+    [panel setAllowedContentTypes:[self contentTypesForPathExtensions:fileTypes]];
     
-    if ([panel runModal] == NSOKButton)
+    if ([panel runModal] == NSModalResponseOK)
     {
         NSURL *url = [panel URL];
         if ([self application:NSApp openFile:[url path]])
             return;
         
-        NSError *error;
-        if (![self openDocumentWithContentsOfURL:url
-                                         display:YES
-                                           error:&error])
-            [[NSAlert alertWithError:error] runModal];
+        [self openDocumentWithContentsOfURL:url
+                                    display:YES
+                          completionHandler:^(NSDocument *document,
+                                              BOOL documentWasAlreadyOpen,
+                                              NSError *error) {
+            if (!document && error)
+                [[NSAlert alertWithError:error] runModal];
+        }];
     }
 }
 

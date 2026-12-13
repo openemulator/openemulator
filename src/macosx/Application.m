@@ -19,8 +19,8 @@
 
 - (void)sendEvent:(NSEvent *)theEvent
 {
-    if (([theEvent type] == NSKeyDown) ||
-        ([theEvent type] == NSKeyUp))
+    if (([theEvent type] == NSEventTypeKeyDown) ||
+        ([theEvent type] == NSEventTypeKeyUp))
     {
         // If HELP key was pressed,
         // or backspace key was pressed,

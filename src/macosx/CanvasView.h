@@ -9,6 +9,7 @@
  */
 
 #import <Cocoa/Cocoa.h>
+#import <QuartzCore/QuartzCore.h>
 #import <Quartz/Quartz.h>
 
 #import "Document.h"
@@ -19,9 +20,8 @@
 @interface CanvasView : NSOpenGLView
 <NSTextInputClient>
 {
-    CVDisplayLinkRef displayLink;
+    CADisplayLink *displayLink;
     CGLContextObj cglContextObj;
-    CGLPixelFormatObj cglPixelFormatObj;
     
     NSSize canvasSize;
     BOOL needsReshape;
@@ -57,5 +57,7 @@
 - (void)synchronizeKeyboardLEDs;
 
 - (void)pasteString:(NSString *)text;
+- (void)enterCanvasMouse;
+- (void)exitCanvasMouse;
 
 @end

@@ -22,12 +22,13 @@
 @end
 
 @interface TemplateChooserViewController : NSViewController
-<NSComboBoxDataSource>
+<NSComboBoxDataSource,
+NSCollectionViewDataSource, NSCollectionViewDelegate>
 {
     IBOutlet id fVerticalSplitView;
     IBOutlet id fHorizontalSplitView;
     IBOutlet id fTableView;
-    IBOutlet id fImageBrowserView;
+    IBOutlet NSCollectionView *fCollectionView;
     
     IBOutlet NSImageView *fSelectedItemImageView;
     IBOutlet id fSelectedItemLabelView;

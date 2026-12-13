@@ -22,6 +22,8 @@
 
 - (id)initWithOEDocumentPath:(NSString *)thePath;
 
+- (NSImage *)image;
+- (NSString *)title;
 - (NSString *)description;
 - (NSString *)path;
 

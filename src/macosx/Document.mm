@@ -99,7 +99,7 @@ void destroyCanvas(void *userData, OEComponent *canvas)
     self = [super init];
     
     if (self && [self readFromURL:absoluteURL
-                           ofType:nil
+                           ofType:@""
                             error:outError])
         return self;
     
@@ -145,7 +145,12 @@ void destroyCanvas(void *userData, OEComponent *canvas)
         documentController = [NSDocumentController sharedDocumentController];
         [documentController openDocumentWithContentsOfURL:absoluteURL
                                                   display:YES
-                                                    error:outError];
+                                        completionHandler:^(NSDocument *document,
+                                                            BOOL documentWasAlreadyOpen,
+                                                            NSError *error) {
+            if (!document && error)
+                [[NSAlert alertWithError:error] runModal];
+        }];
         
         return YES;
     }
@@ -201,21 +206,22 @@ void destroyCanvas(void *userData, OEComponent *canvas)
     return NO;
 }
 
-- (BOOL)saveToURL:(NSURL *)absoluteURL
+- (void)saveToURL:(NSURL *)absoluteURL
            ofType:(NSString *)typeName
  forSaveOperation:(NSSaveOperationType)saveOperation
-            error:(NSError **)outError
+completionHandler:(void (^)(NSError *errorOrNil))completionHandler
 {
-    BOOL result = [super saveToURL:absoluteURL
-                            ofType:typeName
-                  forSaveOperation:saveOperation
-                             error:outError];
-    
-    OEEmulation *theEmulation = (OEEmulation *)emulation;
-    if (theEmulation->isActive())
-        [self updateChangeCount:NSChangeDone];
-    
-    return result;
+    [super saveToURL:absoluteURL
+              ofType:typeName
+    forSaveOperation:saveOperation
+   completionHandler:^(NSError *error) {
+        // A running emulation always has unsaved state
+        OEEmulation *theEmulation = (OEEmulation *)emulation;
+        if (theEmulation->isActive())
+            [self updateChangeCount:NSChangeDone];
+        
+        completionHandler(error);
+    }];
 }
 
 - (IBAction)saveDocumentAsTemplate:(id)sender
@@ -230,26 +236,24 @@ void destroyCanvas(void *userData, OEComponent *canvas)
                                      error:nil];
     
     NSSavePanel *panel = [NSSavePanel savePanel];
-    [panel setAllowedFileTypes:[NSArray arrayWithObject:@"emulation"]];
-    [panel beginSheetForDirectory:path
-                             file:nil
-                   modalForWindow:[self windowForSheet]
-                    modalDelegate:self
-                   didEndSelector:@selector(saveDocumentAsTemplateDidEnd:
-                                            returnCode:contextInfo:)
-                      contextInfo:nil];
+    [panel setAllowedContentTypes:[(DocumentController *)[NSDocumentController sharedDocumentController]
+                                   contentTypesForPathExtensions:[NSArray arrayWithObject:@"emulation"]]];
+    [panel setDirectoryURL:[NSURL fileURLWithPath:path]];
+    [panel beginSheetModalForWindow:[self windowForSheet]
+                  completionHandler:^(NSModalResponse returnCode) {
+        [self saveDocumentAsTemplateDidEnd:panel returnCode:returnCode];
+    }];
 }
 
 - (void)saveDocumentAsTemplateDidEnd:(NSSavePanel *)panel
-                          returnCode:(int)returnCode
-                         contextInfo:(void *)contextInfo
+                          returnCode:(NSModalResponse)returnCode
 {
-    if (returnCode != NSOKButton)
+    if (returnCode != NSModalResponseOK)
         return;
     
     NSError *error;
     if (![self writeToURL:[panel URL]
-                   ofType:nil
+                   ofType:@""
                     error:&error])
         [[NSAlert alertWithError:error] runModal];
 }
@@ -600,7 +604,7 @@ void destroyCanvas(void *userData, OEComponent *canvas)
     
     if ([canvasView isPaperCanvas])
     {
-        [printInfo setHorizontalPagination:NSFitPagination];
+        [printInfo setHorizontalPagination:NSPrintingPaginationModeFit];
         [printInfo setHorizontallyCentered:NO];
         [printInfo setVerticallyCentered:NO];
         [printInfo setTopMargin:0 * 72];
@@ -610,8 +614,8 @@ void destroyCanvas(void *userData, OEComponent *canvas)
     }
     else
     {
-        [printInfo setHorizontalPagination:NSFitPagination];
-        [printInfo setVerticalPagination:NSFitPagination];
+        [printInfo setHorizontalPagination:NSPrintingPaginationModeFit];
+        [printInfo setVerticalPagination:NSPrintingPaginationModeFit];
         [printInfo setTopMargin:0.5F * 72];
         [printInfo setRightMargin:0.5F * 72];
         [printInfo setBottomMargin:0.5F * 72];
